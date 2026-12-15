@@ -143,11 +143,9 @@ def main():
     print("\n".join(lines))
     # 실행 요약·로그는 로그인해야 API로 읽히지만, 주석(annotation)은 공개 저장소에서 누구나 읽힌다.
     # 그래서 같은 결과를 notice로도 남긴다(실행 화면 상단에도 보인다).
-    print(f"::notice title=러너 위치::{where}")
-    # ⚠️ 주석은 단계당 종류별 10개까지만 남는다 → 앞 9개는 notice, 나머지는 warning으로 나눈다
-    for i, (a, b, c, d, e) in enumerate(rows):
-        kind = "notice" if i < 9 else "warning"
-        print(f"::{kind} title={a}::status={b} | {c} | {d} | {e}")
+    # ⚠️ 주석은 단계당 10개 남짓만 남는다 → 전체를 주석 **하나**에 여러 줄(%0A)로 담는다
+    body = "%0A".join([f"러너 위치: {where}"] + [f"[{a}] status={b} | {c} | {d} | {e}" for a, b, c, d, e in rows])
+    print(f"::notice title=출처 접속 실측 결과::{body}")
 
 
 if __name__ == "__main__":
