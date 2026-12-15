@@ -1,0 +1,91 @@
+name: 당첨번호 갱신 로봇
+
+# 추첨: 매주 토요일 20:35경(KST) 생방송. 시각은 모두 UTC다(KST = UTC + 9).
+# GitHub 예약은 혼잡할 때 수십 분씩 밀리거나 건너뛰기도 하므로, 한 번에 맞히려 하지 않고 여러 번 돌린다.
+# 새 회차가 없으면 몇 초 만에 «할 일 없음»으로 끝나고 커밋도 하지 않는다.
+on:
+  schedule:
+    - cron: '47,57 11 * * 6'          # 토 20:47 · 20:57 KST
+    - cron: '7,17,27,42,57 12 * * 6'  # 토 21:07 ~ 21:57 KST
+    - cron: '27 13,14 * * 6'          # 토 22:27 · 23:27 KST
+    - cron: '37 0,2 * * 0'            # 일 09:37 · 11:37 KST (11:37에도 없으면 «늦음»으로 실패 → 이슈)
+    - cron: '37 0 * * 1'              # 월 09:37 KST (예비)
+  workflow_dispatch:
+  push:                             # 로봇 코드를 고치면 바로 한 번 돌려 본다(데이터 커밋은 해당 없음 → 무한 반복 없음)
+    paths: ['update.py', 'validate.py', '.github/workflows/update.yml']
+
+permissions:
+  contents: write
+  issues: write
+
+# 앞 실행이 밀려서 겹쳐도 한 번에 하나만 돈다
+concurrency:
+  group: update-lotto
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 새 회차 확인 (두 출처 일치 시에만 추가)
+        id: robot
+        continue-on-error: true
+        run: python update.py
+
+      - name: 검사 (형식·연속·기존 회차 불변)
+        id: validate
+        continue-on-error: true
+        run: python validate.py
+
+      # 데이터가 바뀐 날에만 커밋한다. 매주 1회차씩 커밋이 생기므로
+      # GitHub의 «60일 무활동이면 예약 정지» 규칙에 걸리지 않는다.
+      - name: 저장
+        id: push
+        if: steps.validate.outcome == 'success'
+        continue-on-error: true
+        run: |
+          if git diff --quiet -- lotto645.json; then
+            echo "새 회차 없음 — 커밋하지 않음"; exit 0
+          fi
+          R=$(python -c "import json;print(json.load(open('lotto645.json',encoding='utf-8'))['latestRound'])")
+          git config user.name "Lotto Robot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lotto645.json last_run.json
+          git commit -m "🎱 ${R}회 당첨번호 추가"
+          for i in 1 2 3; do
+            git pull --rebase --autostash && git push && exit 0
+            echo "push 실패($i/3) — 10초 뒤 다시"; sleep 10
+          done
+          exit 1
+
+      - name: 실패하면 이슈로 알리기
+        if: always() && (steps.robot.outcome != 'success' || steps.validate.outcome != 'success' || steps.push.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="🚨 당첨번호 갱신 로봇 실패"
+          {
+            echo "- 로봇: ${{ steps.robot.outcome }} / 검사: ${{ steps.validate.outcome }} / 저장: ${{ steps.push.outcome }}"
+            echo "- 실행 기록: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo
+            echo '```json'
+            cat last_run.json 2>/dev/null || echo '(생존 신호 없음)'
+            echo '```'
+            echo
+            echo "확인할 것: ① notes에 «번호가 다름»이면 출처 하나가 틀렸거나 페이지 구조가 바뀐 것 — 공식 사이트에서 직접 확인"
+            echo "② «확인되지 않음»이면 동행복권·네이버·다음의 주소나 표시 방식이 바뀌었는지 (update.py 상단 주석)"
+            echo "③ 앱은 기존 동행복권·네이버 직접 수집으로 버티므로 당장 멈추지는 않는다"
+          } > body.md
+          N=$(gh issue list --state open --search "in:title 당첨번호 갱신 로봇 실패" --json number --jq '.[0].number // empty')
+          if [ -n "$N" ]; then gh issue comment "$N" --body-file body.md
+          else gh issue create --title "$TITLE" --body-file body.md; fi
+
+      - name: 실패 표시
+        if: always() && (steps.robot.outcome != 'success' || steps.validate.outcome != 'success' || steps.push.outcome == 'failure')
+        run: exit 1

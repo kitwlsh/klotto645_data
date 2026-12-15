@@ -1,0 +1,13 @@
+{
+  "status": "ok",
+  "ranAtKst": "2026-12-15T16:05:12+09:00",
+  "expectedLatest": 1254,
+  "added": [
+    1,
+    1254
+  ],
+  "firstSeenKst": {},
+  "notes": [
+    "seed from dhlottery only — 사람이 따로 대조할 것"
+  ]
+}
