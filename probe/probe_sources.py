@@ -113,6 +113,26 @@ def main():
     probe("네이버(데스크톱 UA)", nv + q(f"로또 {ROUND}회 당첨번호"), ua=UA_DESKTOP, parse="balls")
     probe("네이버(옛 회차 1000)", nv + q("1000회로또당첨번호"), parse="balls_any")
 
+    # 2차: 홈은 열리므로 홈 HTML에 최신 회차·번호가 있는지, 새 페이지가 부르는 데이터 주소가 있는지 본다
+    st, _, home, sec, err = get(dh + "/", ua=UA_DESKTOP)
+    if home:
+        rnd = sorted(set(re.findall(r"(\d{4})\s*회", home)))[-5:]
+        nums = [int(x) for x in re.findall(r'class="[^"]*(?:ball|num)[^"]*"[^>]*>\s*(\d{1,2})\s*<', home)][:14]
+        rows.append(("홈 안의 회차·숫자", st, f"회차후보 {rnd}", f"{sec:.1f}s", f"숫자 {nums}"))
+        js = sorted(set(re.findall(r'src="([^"]+\.js)[^"]*"', home)))
+        rows.append(("홈의 스크립트", st, " ".join(j.rsplit('/', 1)[-1] for j in js)[:300], "", ""))
+        eps = sorted(set(re.findall(r'["\'](/[A-Za-z0-9_/]*(?:lt645|Lt645|wn|Wn|drw|Drw|epsd|Epsd)[A-Za-z0-9_/.]*)["\']', home)))
+        rows.append(("홈의 데이터 주소 후보", st, " ".join(eps)[:400], "", ""))
+        # 스크립트 파일 안의 주소도 훑는다(새 결과 페이지의 데이터 호출을 찾기 위해)
+        found = set()
+        for j in js[:15]:
+            u = j if j.startswith("http") else dh + j
+            s2, _, body, _, _ = get(u, ua=UA_DESKTOP, timeout=15)
+            for m in re.findall(r'["\'](/[A-Za-z0-9_/]*(?:lt645|wn|Wn|drw|Drw|epsd|Epsd|Rslt|rslt)[A-Za-z0-9_/.]*)["\']', body or ""):
+                found.add(m)
+            time.sleep(0.5)
+        rows.append(("스크립트 안 데이터 주소", "", " ".join(sorted(found))[:600], "", ""))
+
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     lines = [f"## 출처 접속 실측 — 러너 위치: {where}", "",
              "| 출처 | 상태 | 최종 URL / Location | 시간 | 판정 |", "|---|---|---|---|---|"]
