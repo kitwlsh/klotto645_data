@@ -121,6 +121,11 @@ def main():
         with open(summary, "a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
+    # 실행 요약·로그는 로그인해야 API로 읽히지만, 주석(annotation)은 공개 저장소에서 누구나 읽힌다.
+    # 그래서 같은 결과를 notice로도 남긴다(실행 화면 상단에도 보인다).
+    print(f"::notice title=러너 위치::{where}")
+    for a, b, c, d, e in rows:
+        print(f"::notice title={a}::status={b} | {c} | {d} | {e}")
 
 
 if __name__ == "__main__":
