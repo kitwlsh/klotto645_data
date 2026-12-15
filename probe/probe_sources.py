@@ -133,6 +133,25 @@ def main():
             time.sleep(0.5)
         rows.append(("스크립트 안 데이터 주소", "", " ".join(sorted(found))[:600], "", ""))
 
+    # 3차: 새 결과 페이지가 번호를 불러오는 데이터 주소(.do / url:)를 찾고, 찾으면 1254회로 불러 본다
+    st, _, res, sec, err = get(dh + "/lt645/result", ua=UA_DESKTOP)
+    if res:
+        has = [k for k in ("1254", "24", "drwNo", "ltEpsd", "wnNo") if k in res]
+        eps = sorted(set(re.findall(r'["\'](/[A-Za-z0-9_/]+\.do)["\']', res)))
+        urls = sorted(set(re.findall(r'url\s*:\s*["\']([^"\']+)["\']', res)))
+        rows.append(("결과페이지 .do 주소", st, " ".join(eps)[:700], f"{sec:.1f}s", f"포함 키워드 {has}"))
+        rows.append(("결과페이지 url: 호출", st, " ".join(urls)[:700], "", ""))
+        # 결과 페이지 안 ajax 근처 문맥(파라미터 이름을 알기 위해)
+        for m in list(re.finditer(r'url\s*:\s*["\'][^"\']*(?:lt645|Wn|wn|Epsd|epsd|Rslt|rslt)[^"\']*["\']', res))[:3]:
+            ctx = re.sub(r"\s+", " ", res[max(0, m.start() - 150): m.end() + 250])
+            rows.append(("ajax 문맥", "", ctx[:400], "", ""))
+        for u in [x for x in urls + eps if re.search(r"lt645|Wn|wn|Epsd|epsd|Rslt|rslt", x)][:4]:
+            full = u if u.startswith("http") else dh + u
+            sep = "&" if "?" in full else "?"
+            s3, f3, b3, t3, e3 = get(f"{full}{sep}srchLtEpsd={ROUND}&drwNo={ROUND}", ua=UA_DESKTOP)
+            rows.append(("호출 시험", s3, full[:90], f"{t3:.1f}s", (e3 or re.sub(r"\s+", " ", b3)[:300])))
+            time.sleep(1)
+
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     lines = [f"## 출처 접속 실측 — 러너 위치: {where}", "",
              "| 출처 | 상태 | 최종 URL / Location | 시간 | 판정 |", "|---|---|---|---|---|"]
