@@ -1,0 +1,25 @@
+name: 출처 접속 시험 (일회성)
+
+# GitHub Actions 컴퓨터(해외 IP)에서 동행복권·네이버에 닿는지 실측한다.
+# 읽기(GET)만 하고 저장소에는 아무것도 쓰지 않는다. 결과는 실행 요약(Summary)에 표로 남는다.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'probe/**'
+      - '.github/workflows/probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 출처 접속 실측
+        run: python probe/probe_sources.py
