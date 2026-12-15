@@ -209,6 +209,8 @@ def main():
     want = expected_latest(t)
     if have >= want:
         print(f"최신이다(보유 {have} · 기대 {want}) — 할 일 없음")
+        if os.environ.get("CHECK_SOURCES") == "1":
+            return check_sources(have, draws[have])
         hb["notes"].append("up to date")
         write_hb(hb)
         return 0
@@ -261,6 +263,17 @@ def main():
     write_hb(hb)
     print(json.dumps(hb, ensure_ascii=False, indent=2))
     return 1 if failed else 0
+
+
+def check_sources(rnd, saved):
+    """출처 점검(코드 변경·수동 실행 때): 저장된 최신 회차를 세 출처에서 다시 받아 비교한다. 파일은 건드리지 않는다.
+    결과는 notice 주석으로 남긴다 — 로그는 로그인해야 API로 읽히지만 주석은 공개된다."""
+    got = {"동행복권": safe(lambda: dh_query(srchDir="center", srchLtEpsd=rnd).get(rnd)),
+           "네이버": safe(naver, rnd), "다음": safe(daum, rnd)}
+    marks = {k: ("일치" if same(v, saved) else "다름!" if v else f"못 받음 {e}") for k, (v, e) in got.items()}
+    print(f"::notice title=출처 점검 {rnd}회::" + " / ".join(f"{k}: {m}" for k, m in marks.items()))
+    bad = any(m == "다름!" for m in marks.values())
+    return 1 if bad or sum(m == "일치" for m in marks.values()) < 2 else 0
 
 
 def write_hb(hb):

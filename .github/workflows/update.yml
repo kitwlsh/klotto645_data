@@ -36,6 +36,9 @@ jobs:
       - name: 새 회차 확인 (두 출처 일치 시에만 추가)
         id: robot
         continue-on-error: true
+        env:
+          # 예약 실행이 아니면(코드 변경·수동) 최신이어도 세 출처를 다시 대조해 본다
+          CHECK_SOURCES: ${{ github.event_name != 'schedule' && '1' || '' }}
         run: python update.py
 
       - name: 검사 (형식·연속·기존 회차 불변)
