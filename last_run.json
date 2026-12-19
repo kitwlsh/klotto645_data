@@ -1,13 +1,14 @@
 {
   "status": "ok",
-  "ranAtKst": "2026-12-15T16:05:12+09:00",
-  "expectedLatest": 1254,
+  "ranAtKst": "2026-12-20T01:03:53+09:00",
+  "expectedLatest": 1255,
   "added": [
-    1,
-    1254
+    1255
   ],
-  "firstSeenKst": {},
+  "firstSeenKst": {
+    "1255": "2026-12-20T01:03:53+09:00"
+  },
   "notes": [
-    "seed from dhlottery only — 사람이 따로 대조할 것"
+    "1255회 저장 — 추첨(20:35) 뒤 268분 이내에 두 출처 확인"
   ]
 }
